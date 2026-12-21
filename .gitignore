@@ -47,6 +47,12 @@ qtbindings/*/moc_*.cpp
 /generator/buil-result/
 /generator/buil-result=/
 /generator/release=/
+/generator/x64/
+*.qtvscr
+/generator/generator.sln
+/generator/generator.vcxproj*
+/generator/err.txt
+/generator/build_typesystem.txt
 
 # release package staging (published via GitHub Releases, not git)
 _pkg/
