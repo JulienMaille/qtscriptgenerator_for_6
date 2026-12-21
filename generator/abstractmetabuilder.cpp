@@ -2852,9 +2852,7 @@ QString AbstractMetaBuilder::translateDefaultValue(ArgumentModelItem item, Abstr
         } else if (expr == "ULONG_MAX") {
             return "Long.MAX_VALUE";
         } else if (expr == "QVariant::Invalid") {
-            // QMetaType::UnknownType is the non-deprecated spelling of
-            // QVariant::Invalid (both are 0).
-            return QString::number(int(QMetaType::UnknownType));
+            return QString::number(int(QMetaType::UnknownType)); // == QVariant::Invalid, non-deprecated spelling
         } else {
             // This can be an enum or flag so I need to delay the
             // translation untill all namespaces are completly

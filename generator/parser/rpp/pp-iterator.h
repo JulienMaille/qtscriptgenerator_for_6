@@ -71,7 +71,6 @@ public:
 template <typename _Container>
 class pp_output_iterator
 {
-  // See pp_null_output_iterator above: no std::iterator base.
   std::string &_M_result;
 
 public:

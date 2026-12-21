@@ -364,8 +364,12 @@ int main(int argc, char *argv[])
                     out.write(cleaned.toLatin1());
                     out.close();
                 } else {
-                    ReportHandler::warning(QString("cannot open '%1' for writing: %2")
-                        .arg(pp_file, out.errorString()));
+                    // The cleaned file is the generator's whole input; parsing
+                    // the stale or truncated original would produce garbage
+                    // bindings. Fail like the preprocessor step above.
+                    fprintf(stderr, "Cannot write cleaned preprocessor output: '%s' (%s)\n",
+                            qPrintable(pp_file), qPrintable(out.errorString()));
+                    return 1;
                 }
             }
         }
