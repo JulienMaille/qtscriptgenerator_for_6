@@ -52,20 +52,20 @@ struct Preprocess
 {
 	    // Added at 2025-04-03 by Lusp
 	    static QString findResourceFile(const QString &relativePath) {
-        // 1. 尝试当前目录
+        // 1. Try the current directory
         QString appDir = QCoreApplication::applicationDirPath();
         QString localPath = appDir + "/" + relativePath;
         if (QFile::exists(localPath)) {
             return localPath;
         }
         
-        // 2. 尝试上级目录的data文件夹
+        // 2. Try the data folder of the parent directory
         QString dataPath = appDir + "/../data/" + relativePath;
         if (QFile::exists(dataPath)) {
             return dataPath;
         }
         
-        // 3. 返回原始资源路径作为最后尝试
+        // 3. Fall back to the original resource path
         return ":/trolltech/generator/" + relativePath;
     }
     
@@ -107,7 +107,7 @@ struct Preprocess
 #endif
 
         // Environment INCLUDE
-        QString includePath = getenv("INCLUDE");
+        QString includePath = qEnvironmentVariable("INCLUDE");
         if (!includePath.isEmpty())
             includes += includePath.split(path_splitter);
 
@@ -116,7 +116,7 @@ struct Preprocess
             includes += commandLineIncludes.split(path_splitter);
 
         // Include Qt
-        QString qtdir = getenv ("QTDIR");
+        QString qtdir = qEnvironmentVariable("QTDIR");
         if (qtdir.isEmpty()) {
 #if defined(Q_OS_MAC)
             qWarning("QTDIR environment variable not set. Assuming standard binary install using frameworks.");
