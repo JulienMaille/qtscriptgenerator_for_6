@@ -560,7 +560,7 @@ bool Parser::parseDeclaration(DeclarationAST *&node)
             UPDATE_POS(ast, start, token_stream.cursor());
             node = ast;
 
-            if (getenv("QTSG_TRACE") && spec->kind == AST::Kind_ClassSpecifier) {
+            if (qEnvironmentVariableIsSet("QTSG_TRACE") && spec->kind == AST::Kind_ClassSpecifier) {
               ClassSpecifierAST *cs = static_cast<ClassSpecifierAST *>(spec);
               fprintf(stderr, "[DECL-CLASS] %s\n",
                       cs && cs->name ? tokenText(cs->name).toLocal8Bit().constData() : "<anon>");
@@ -2022,8 +2022,8 @@ QString Parser::tokenText(AST *ast) const
 {
     if (ast == 0) return QString();
 
-    int start_token = ast->start_token;
-    int end_token = ast->end_token;
+    int start_token = static_cast<int>(ast->start_token);
+    int end_token = static_cast<int>(ast->end_token);
 
     Token const &tk = token_stream.token (start_token);
     Token const &end_tk = token_stream.token(end_token);
@@ -2103,7 +2103,7 @@ bool Parser::parseClassSpecifier(TypeSpecifierAST *&node)
   parseName(name, true);
 
   // diagnostic trace (enabled via QTSG_TRACE env var)
-  if (getenv("QTSG_TRACE")) {
+  if (qEnvironmentVariableIsSet("QTSG_TRACE")) {
     int line = 0, col = 0; QString file;
     _M_location.positionAt(token_stream.position(start), &line, &col, &file);
     fprintf(stderr, "[CLASS] %s (%s:%d)\n",
@@ -2147,7 +2147,7 @@ bool Parser::parseClassSpecifier(TypeSpecifierAST *&node)
       if (!parseMemberSpecification(memSpec))
         {
           reportDroppedDeclaration("member", startDecl);
-          if (getenv("QTSG_TRACE")) {
+          if (qEnvironmentVariableIsSet("QTSG_TRACE")) {
             int line = 0, col = 0; QString file;
             _M_location.positionAt(token_stream.position(startDecl), &line, &col, &file);
             QByteArray tba; const char *txt = "";
@@ -2198,7 +2198,7 @@ bool Parser::parseClassSpecifier(TypeSpecifierAST *&node)
 
   ADVANCE_NR('}', "}");
 
-  if (getenv("QTSG_TRACE")) {
+  if (qEnvironmentVariableIsSet("QTSG_TRACE")) {
     fprintf(stderr, "[CLASS-OK] %s\n",
             name ? tokenText(name).toLocal8Bit().constData() : "<anon>");
   }
@@ -4878,7 +4878,7 @@ bool Parser::parseQ_ENUMS(DeclarationAST *&node)
   token_stream.nextToken();
   token_stream.nextToken();
 
-  int firstToken = token_stream.cursor();
+  int const firstToken = static_cast<int>(token_stream.cursor());
   while (token_stream.lookAhead() != ')') {
     token_stream.nextToken();
   }
@@ -4919,7 +4919,7 @@ bool Parser::parseQ_PROPERTY(DeclarationAST *&node)
   token_stream.nextToken();
   token_stream.nextToken();
 
-  int firstToken = token_stream.cursor();
+  int const firstToken = static_cast<int>(token_stream.cursor());
   while (token_stream.lookAhead() != ')') {
     token_stream.nextToken();
   }
