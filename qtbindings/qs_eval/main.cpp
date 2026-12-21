@@ -259,21 +259,27 @@ int main(int argc, char *argv[])
         else {
             QFile file(fn);
 
-            if (file.open(QFile::ReadOnly)) {
-                QTextStream stream(&file);
-                contents = stream.readAll();
-                file.close();
+            if (!file.open(QFile::ReadOnly)) {
+                fprintf(stderr, "Failed to open script file: %s\n", qPrintable(fn));
+                return EXIT_FAILURE;
+            }
+            QTextStream stream(&file);
+            contents = stream.readAll();
+            file.close();
 
-                // strip off #!/usr/bin/env qscript line
-                if (contents.startsWith("#!")) {
-                    contents.remove(0, contents.indexOf("\n"));
-                    ++lineNumber;
-                }
+            // strip off #!/usr/bin/env qscript line
+            if (contents.startsWith("#!")) {
+                contents.remove(0, contents.indexOf("\n"));
+                ++lineNumber;
             }
         }
 
-        if (contents.isEmpty())
-            continue;
+        if (contents.isEmpty()) {
+            if (fn == QLatin1String("-"))
+                continue;
+            fprintf(stderr, "Script file is empty: %s\n", qPrintable(fn));
+            return EXIT_FAILURE;
+        }
 
         QScriptValue r = eng->evaluate(contents, fn, lineNumber);
         // NOTE (Qt6 port): check the completion value, not

@@ -164,6 +164,7 @@ struct Preprocess
         QFile f(targetFile);
         if (!f.open(QIODevice::WriteOnly | QIODevice::Text)) {
             fprintf(stderr, "Failed to write preprocessed file: %s\n", qPrintable(targetFile));
+            return false;
         }
         f.write(result.c_str(), result.length());
 

@@ -197,7 +197,7 @@ if ($Update) {
             foreach ($classProp in $moduleProp.Value.PSObject.Properties) {
                 $classKey = $classProp.Name
                 if (-not $measured[$module].Contains($classKey)) {
-                    $losses.Add("$module : whole class missing from the tree")
+                    $losses.Add("$module : $classKey (whole class missing from the tree)")
                     continue
                 }
                 foreach ($section in @("static", "prototype")) {
@@ -241,12 +241,14 @@ $recordedJson = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($Co
 $moduleCount = 0
 $contractLosses = New-Object System.Collections.Generic.List[string]
 $contractAdditions = New-Object System.Collections.Generic.List[string]
+$contractModules = New-Object 'System.Collections.Generic.HashSet[string]'
 $contractClassCount = 0
 $contractMemberCount = 0
 
 foreach ($moduleProp in ($recordedJson.PSObject.Properties | Where-Object { $_.Name -ne '$comment' })) {
     $module = $moduleProp.Name
     $moduleCount++
+    $null = $contractModules.Add($module)
     if (-not $measured.Contains($module)) {
         $contractLosses.Add("$module : whole module missing from the tree")
         continue
@@ -284,6 +286,16 @@ foreach ($moduleProp in ($recordedJson.PSObject.Properties | Where-Object { $_.N
             if ($classProp.Name -eq $classKey) { $inContract = $true; break }
         }
         if (-not $inContract) {
+            $n = (@($measured[$module][$classKey]["static"]).Count + @($measured[$module][$classKey]["prototype"]).Count)
+            $contractAdditions.Add("$module : $classKey (new class, $n members)")
+        }
+    }
+}
+
+# Modules that exist now but are not in the contract.
+foreach ($module in $measured.Keys) {
+    if (-not $contractModules.Contains($module)) {
+        foreach ($classKey in $measured[$module].Keys) {
             $n = (@($measured[$module][$classKey]["static"]).Count + @($measured[$module][$classKey]["prototype"]).Count)
             $contractAdditions.Add("$module : $classKey (new class, $n members)")
         }

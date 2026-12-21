@@ -47,8 +47,9 @@
 #include "fileout.h"
 
 #include <QDir>
+#include <cstdlib>
 
-void displayHelp(GeneratorSet *generatorSet);
+void displayHelp(GeneratorSet *generatorSet, int exitStatus);
 
 #include <QDebug>
 #include <QRegularExpression>
@@ -70,6 +71,7 @@ int main(int argc, char *argv[])
 
     // �����Դ�ļ����
     auto checkResourceFile = [](const QString &path) -> QString {
+        if (path.isEmpty()) return path;
         if (QFile::exists(path)) return path;
         
         // ���Ի��˵�Ƕ��ʽ��Դ
@@ -107,6 +109,9 @@ int main(int argc, char *argv[])
         }
     }
     
+    if (args.contains("help") || args.contains("h") || args.contains("?"))
+        displayHelp(gs, EXIT_SUCCESS);
+
     if (args.contains("no-suppress-warnings")) {
         TypeDatabase *db = TypeDatabase::instance();
         db->setSuppressWarnings(false);
@@ -151,12 +156,12 @@ int main(int argc, char *argv[])
     qCritical() << "Search paths tried:";
     qCritical() << "  -" << appDir + "/data/";
     qCritical() << "  - Embedded resources";
-    displayHelp(gs);
+    displayHelp(gs, EXIT_FAILURE);
 }
     // end 2025-04-03
     
     if (args.contains("arg-3"))
-        displayHelp(gs);
+        displayHelp(gs, EXIT_FAILURE);
 
     if (fileName.isEmpty())
         fileName = default_file;
@@ -165,10 +170,10 @@ int main(int argc, char *argv[])
         typesystemFileName = default_system;
 
     if (fileName.isEmpty() || typesystemFileName.isEmpty() )
-        displayHelp(gs);
+        displayHelp(gs, EXIT_FAILURE);
 
     if (!gs->readParameters(args))
-        displayHelp(gs);
+        displayHelp(gs, EXIT_FAILURE);
 
     printf("Please wait while source files are being generated...\n");
 
@@ -379,7 +384,7 @@ int main(int argc, char *argv[])
 }
 
 
-void displayHelp(GeneratorSet* generatorSet) {
+void displayHelp(GeneratorSet* generatorSet, int exitStatus) {
 #if defined(Q_OS_WIN32)
     char path_splitter = ';';
 #else
@@ -398,5 +403,5 @@ void displayHelp(GeneratorSet* generatorSet) {
            path_splitter, path_splitter);
     
     printf("%s", qPrintable( generatorSet->usage()));
-    exit(0);
+    exit(exitStatus);
 }

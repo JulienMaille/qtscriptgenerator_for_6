@@ -67,8 +67,33 @@ function Read-EnumBlocks([string] $root) {
             $valuesBody = $m.Groups[3].Value
 
             $keysName = $valuesName.Substring(0, $valuesName.Length - "_values".Length) + "_keys"
+
+            # The array name says where the binding attaches the constants:
+            # `qtscript_<Class>_<Enum>_values`. The declared type names the C++
+            # enum, which is not always the script class (the global enums land
+            # on `Global`, and an enum inherited from a base keeps the derived
+            # class). A missing keys array or a values/keys count mismatch is a
+            # structural error, not a reason to skip: the F8 failure reduced the
+            # values array to one entry while the keys kept all of them.
+            $stem = $valuesName.Substring("qtscript_".Length, $valuesName.Length - "qtscript_".Length - "_values".Length)
+            $sep = $stem.IndexOf("_")
+            if ($sep -le 0) {
+                Write-Warning ("{0}: cannot read the class from {1}, skipped" -f $module, $valuesName)
+                continue
+            }
+            $owner = $stem.Substring(0, $sep)
+            $enumName = $stem.Substring($sep + 1)
+
             $keysMatch = [regex]::Match($text, 'static const char \* const\s+' + [regex]::Escape($keysName) + '\[\]\s*=\s*\{(.*?)\};', 'Singleline')
-            if (-not $keysMatch.Success) { continue }
+            if (-not $keysMatch.Success) {
+                $null = $structuralErrors.Add([pscustomobject]@{
+                    Module = $module
+                    Class  = $owner
+                    Enum   = $enumName
+                    Detail = "missing _keys array"
+                })
+                continue
+            }
 
             $values = @()
             foreach ($part in $valuesBody -split ',') {
@@ -79,22 +104,6 @@ function Read-EnumBlocks([string] $root) {
             foreach ($k in [regex]::Matches($keysMatch.Groups[1].Value, '"((?:[^"\\]|\\.)*)"')) {
                 $keys += $k.Groups[1].Value
             }
-
-            # The array name says where the binding attaches the constants:
-            # `qtscript_<Class>_<Enum>_values`. The declared type names the C++
-            # enum, which is not always the script class (the global enums land
-            # on `Global`, and an enum inherited from a base keeps the derived
-            # class). A values/keys count mismatch is a structural error, not a
-            # reason to skip: the F8 failure reduced the values array to one
-            # entry while the keys kept all of them.
-            $stem = $valuesName.Substring("qtscript_".Length, $valuesName.Length - "qtscript_".Length - "_values".Length)
-            $sep = $stem.IndexOf("_")
-            if ($sep -le 0) {
-                Write-Warning ("{0}: cannot read the class from {1}, skipped" -f $module, $valuesName)
-                continue
-            }
-            $owner = $stem.Substring(0, $sep)
-            $enumName = $stem.Substring($sep + 1)
 
             if ($values.Count -ne $keys.Count) {
                 $null = $structuralErrors.Add([pscustomobject]@{
@@ -123,9 +132,26 @@ $blocks = Read-EnumBlocks $GeneratedRoot
 $structuralErrors = @($script:structuralErrors)
 $count = 0
 foreach ($b in $blocks) { $count += $b.Values.Count }
-Write-Host ("Enum values: {0} enums, {1} constants, {2} modules" -f $blocks.Count, $count, (@($blocks | ForEach-Object { $_.Module } | Sort-Object -Unique)).Count)
+$moduleCount = (@($blocks | ForEach-Object { $_.Module } | Sort-Object -Unique)).Count
+Write-Host ("Enum values: {0} enums, {1} constants, {2} modules" -f $blocks.Count, $count, $moduleCount)
 if ($structuralErrors.Count -ne 0) {
     foreach ($e in $structuralErrors) { Write-Warning ("{0}: {1}::{2} has {3}" -f $e.Module, $e.Class, $e.Enum, $e.Detail) }
+    throw ("Enum values structural errors ({0}): the generated tree is incomplete or malformed." -f $structuralErrors.Count)
+}
+
+# In step with the other gates: a tree that yielded no enums (or lost whole
+# modules) must not compile an empty oracle and pass.
+$MinimumEnumCount = 450
+$MinimumConstantCount = 4500
+$MinimumModuleCount = 7
+if ($blocks.Count -lt $MinimumEnumCount) {
+    throw "Only $($blocks.Count) enums were read from $GeneratedRoot (expected at least $MinimumEnumCount): the generated projects are incomplete or unreadable."
+}
+if ($count -lt $MinimumConstantCount) {
+    throw "Only $count enum constants were read from $GeneratedRoot (expected at least $MinimumConstantCount): the generated projects are incomplete or unreadable."
+}
+if ($moduleCount -lt $MinimumModuleCount) {
+    throw "Only $moduleCount modules carry enums in $GeneratedRoot (expected at least $MinimumModuleCount): the generated projects are incomplete or unreadable."
 }
 
 if ($Report) {
