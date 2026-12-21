@@ -168,9 +168,15 @@ static AbstractMetaFunction *findDefaultConstructor(const AbstractMetaFunctionLi
 
 static AbstractMetaFunctionList findConstructors(const AbstractMetaClass *meta_class)
 {
-    return meta_class->queryFunctions(AbstractMetaClass::Constructors
+    AbstractMetaFunctionList ctors = meta_class->queryFunctions(AbstractMetaClass::Constructors
                                       | AbstractMetaClass::WasPublic
                                       | AbstractMetaClass::NotRemovedFromTargetLang);
+    AbstractMetaFunctionList bindable;
+    foreach (AbstractMetaFunction *ctor, ctors) {
+        if (!ctor->isNotScriptBindable())
+            bindable += ctor;
+    }
+    return bindable;
 }
 
 /*!

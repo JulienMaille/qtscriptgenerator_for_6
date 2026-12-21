@@ -104,7 +104,7 @@ static const char * const qtscript_QPrinter_function_signatures[] = {
     , ""
     , ""
     , ""
-    , "qreal left, qreal top, qreal right, qreal bottom, Unit unit"
+    , "Unit unit"
     , ""
     , ""
     , ""
@@ -173,7 +173,7 @@ static const int qtscript_QPrinter_function_lengths[] = {
     , 0
     , 0
     , 0
-    , 5
+    , 1
     , 0
     , 0
     , 0
@@ -248,7 +248,6 @@ Q_DECLARE_METATYPE(QPrinter::PageOrder)
 Q_DECLARE_METATYPE(QPrinter::Unit)
 Q_DECLARE_METATYPE(QPrinter::PrinterMode)
 Q_DECLARE_METATYPE(QPrinter::DuplexMode)
-Q_DECLARE_METATYPE(qreal*)
 Q_DECLARE_METATYPE(QPaintEngine*)
 Q_DECLARE_METATYPE(QPrintEngine*)
 Q_DECLARE_METATYPE(QList<int >)
@@ -1106,22 +1105,23 @@ static QScriptValue qtscript_QPrinter_prototype_call(QScriptContext *context, QS
     break;
 
     case 13:
-    if (context->argumentCount() == 5) {
-        qreal* _q_arg0 = qscriptvalue_cast<qreal*>(context->argument(0));
-        qreal* _q_arg1 = qscriptvalue_cast<qreal*>(context->argument(1));
-        qreal* _q_arg2 = qscriptvalue_cast<qreal*>(context->argument(2));
-        qreal* _q_arg3 = qscriptvalue_cast<qreal*>(context->argument(3));
-        QPrinter::Unit _q_arg4 = qscriptvalue_cast<QPrinter::Unit>(context->argument(4));
+    if (context->argumentCount() == 1) {
+        QPrinter::Unit _q_arg0 = qscriptvalue_cast<QPrinter::Unit>(context->argument(0));
         QMarginsF _q_margins;
-        if (_q_arg4 == QPrinter::DevicePixel)
+        if (_q_arg0 == QPrinter::DevicePixel)
             _q_margins = QMarginsF(_q_self->pageLayout().marginsPixels(_q_self->resolution()));
         else
-            _q_margins = _q_self->pageLayout().margins(static_cast<QPageLayout::Unit>(_q_arg4));
-        if (_q_arg0) *_q_arg0 = _q_margins.left();
-        if (_q_arg1) *_q_arg1 = _q_margins.top();
-        if (_q_arg2) *_q_arg2 = _q_margins.right();
-        if (_q_arg3) *_q_arg3 = _q_margins.bottom();
-        return context->engine()->undefinedValue();
+            _q_margins = _q_self->pageLayout().margins(static_cast<QPageLayout::Unit>(_q_arg0));
+        QScriptValue _q_result = context->engine()->newObject();
+        _q_result.setProperty(QString::fromLatin1("left"),
+            QScriptValue(context->engine(), _q_margins.left()));
+        _q_result.setProperty(QString::fromLatin1("top"),
+            QScriptValue(context->engine(), _q_margins.top()));
+        _q_result.setProperty(QString::fromLatin1("right"),
+            QScriptValue(context->engine(), _q_margins.right()));
+        _q_result.setProperty(QString::fromLatin1("bottom"),
+            QScriptValue(context->engine(), _q_margins.bottom()));
+        return _q_result;
     }
     break;
 

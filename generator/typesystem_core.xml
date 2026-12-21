@@ -793,6 +793,36 @@
                 return QScriptValue(eng, *self == *other);
             }, 1);
         proto.setProperty(QString::fromLatin1("equals"), equalsFun, QScriptValue::SkipInEnumeration);
+        // getDate/weekNumber take C++ out-pointers no script value can
+        // provide. Return the components as an object and the week number as
+        // an int; the 0xBABE0000 data marks generated functions for the shell
+        // override checks.
+        QScriptValue getDateFun = engine-&gt;newFunction(
+            [](QScriptContext *ctx, QScriptEngine *eng) -&gt; QScriptValue {
+                QDate *self = qscriptvalue_cast&lt;QDate*&gt;(ctx-&gt;thisObject());
+                if (!self)
+                    return ctx-&gt;throwError(QScriptContext::TypeError,
+                        QString::fromLatin1("QDate.getDate(): this object is not a QDate"));
+                int year = 0, month = 0, day = 0;
+                self-&gt;getDate(&amp;year, &amp;month, &amp;day);
+                QScriptValue result = eng-&gt;newObject();
+                result.setProperty(QString::fromLatin1("year"), QScriptValue(eng, year));
+                result.setProperty(QString::fromLatin1("month"), QScriptValue(eng, month));
+                result.setProperty(QString::fromLatin1("day"), QScriptValue(eng, day));
+                return result;
+            }, 0);
+        getDateFun.setData(QScriptValue(engine, uint(0xBABE0000)));
+        proto.setProperty(QString::fromLatin1("getDate"), getDateFun, QScriptValue::SkipInEnumeration);
+        QScriptValue weekNumberFun = engine-&gt;newFunction(
+            [](QScriptContext *ctx, QScriptEngine *eng) -&gt; QScriptValue {
+                QDate *self = qscriptvalue_cast&lt;QDate*&gt;(ctx-&gt;thisObject());
+                if (!self)
+                    return ctx-&gt;throwError(QScriptContext::TypeError,
+                        QString::fromLatin1("QDate.weekNumber(): this object is not a QDate"));
+                return QScriptValue(eng, self-&gt;weekNumber());
+            }, 0);
+        weekNumberFun.setData(QScriptValue(engine, uint(0xBABE0000)));
+        proto.setProperty(QString::fromLatin1("weekNumber"), weekNumberFun, QScriptValue::SkipInEnumeration);
     }
     </inject-code>
   </value-type>

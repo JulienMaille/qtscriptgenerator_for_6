@@ -21,6 +21,12 @@ check(printer.colorMode().valueOf() === QPrinter.GrayScale.valueOf(),
 var pageRect = printer.pageRect(QPrinter.Millimeter);
 check(pageRect.width() > 0 && pageRect.height() > 0,
       "QPrinter pageRect returned an empty page");
+var margins = printer.getPageMargins(QPrinter.Millimeter);
+check(margins !== null && Math.abs(margins.left - 4) < 0.01
+      && Math.abs(margins.top - 5) < 0.01
+      && Math.abs(margins.right - 6) < 0.01
+      && Math.abs(margins.bottom - 7) < 0.01,
+      "QPrinter.getPageMargins did not return the configured margins");
 
 var painter = new QPainter();
 check(painter.begin(printer), "QPainter could not begin configured PDF output");

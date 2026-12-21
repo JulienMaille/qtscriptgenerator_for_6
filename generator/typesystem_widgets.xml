@@ -2711,6 +2711,42 @@
             <no-null-pointer/>
         </modify-argument>
     </modify-function>
+    <!-- Qt 6: validate/fixup take C++ out-references no script value can
+         provide. Return {state, input, pos} / the corrected string. The
+         0xBABE0000 data tells the shell override check this is generated. -->
+    <inject-code class="native" position="prototype-initialization">
+    {
+        QScriptValue validateFun = engine-&gt;newFunction(
+            [](QScriptContext *ctx, QScriptEngine *eng) -&gt; QScriptValue {
+                QAbstractSpinBox *self = qscriptvalue_cast&lt;QAbstractSpinBox*&gt;(ctx-&gt;thisObject());
+                if (!self)
+                    return ctx-&gt;throwError(QScriptContext::TypeError,
+                        QString::fromLatin1("QAbstractSpinBox.validate(): this object is not a QAbstractSpinBox"));
+                QString input = ctx-&gt;argument(0).toString();
+                int pos = ctx-&gt;argument(1).toInt32();
+                QValidator::State state = self-&gt;validate(input, pos);
+                QScriptValue result = eng-&gt;newObject();
+                result.setProperty(QString::fromLatin1("state"), qScriptValueFromValue(eng, state));
+                result.setProperty(QString::fromLatin1("input"), QScriptValue(eng, input));
+                result.setProperty(QString::fromLatin1("pos"), QScriptValue(eng, pos));
+                return result;
+            }, 2);
+        validateFun.setData(QScriptValue(engine, uint(0xBABE0000)));
+        proto.setProperty(QString::fromLatin1("validate"), validateFun, QScriptValue::SkipInEnumeration);
+        QScriptValue fixupFun = engine-&gt;newFunction(
+            [](QScriptContext *ctx, QScriptEngine *eng) -&gt; QScriptValue {
+                QAbstractSpinBox *self = qscriptvalue_cast&lt;QAbstractSpinBox*&gt;(ctx-&gt;thisObject());
+                if (!self)
+                    return ctx-&gt;throwError(QScriptContext::TypeError,
+                        QString::fromLatin1("QAbstractSpinBox.fixup(): this object is not a QAbstractSpinBox"));
+                QString input = ctx-&gt;argument(0).toString();
+                self-&gt;fixup(input);
+                return QScriptValue(eng, input);
+            }, 1);
+        fixupFun.setData(QScriptValue(engine, uint(0xBABE0000)));
+        proto.setProperty(QString::fromLatin1("fixup"), fixupFun, QScriptValue::SkipInEnumeration);
+    }
+    </inject-code>
   </object-type>
 
   <object-type name="QProxyModel">

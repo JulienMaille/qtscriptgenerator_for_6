@@ -896,7 +896,14 @@ AbstractMetaFunctionList AbstractMetaClass::functionsInTargetLang() const
     // Empty, private functions, since they aren't caught by the other ones
     returned += queryFunctions(Empty | Invisible);
 
-    return returned;
+    // Functions whose generated argument conversion cannot work from script
+    // (scalar/string out-parameters, pointers JavaScipt cannot supply).
+    AbstractMetaFunctionList bindable;
+    foreach (AbstractMetaFunction *f, returned) {
+        if (!f->isNotScriptBindable())
+            bindable += f;
+    }
+    return bindable;
 }
 
 AbstractMetaFunctionList AbstractMetaClass::virtualFunctions() const

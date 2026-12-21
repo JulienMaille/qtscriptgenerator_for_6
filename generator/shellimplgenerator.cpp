@@ -66,18 +66,25 @@ extern QString enumFailureLiteral(const EnumTypeEntry *entry);
 //       -> object {state = <return>, <argName> = <out-arg>...} (validate).
 // Unraised results keep the plain-call behavior, so the contract only
 // matters to overrides that return the documented shapes.
+struct OutArg
+{
+    QString scriptName;
+    QString cppName;
+    AbstractMetaType *type;
+};
+
 static bool outArgEngagesStringPack(const AbstractMetaFunction *fun,
-                                    const QList<QPair<QString, AbstractMetaType *> > &outArgs)
+                                    const QList<OutArg> &outArgs)
 {
     if (fun->type() != 0)
         return false;
     if (outArgs.size() != 1)
         return false;
-    const TypeEntry *te = outArgs.first().second->typeEntry();
+    const TypeEntry *te = outArgs.first().type->typeEntry();
     return te && te->qualifiedCppName() == QLatin1String("QString");
 }
 
-static bool outArgEngagesObjectPack(const QList<QPair<QString, AbstractMetaType *> > &outArgs,
+static bool outArgEngagesObjectPack(const QList<OutArg> &outArgs,
                                     const QString &failureLiteral)
 {
     return !failureLiteral.isEmpty() && outArgs.size() > 0;
@@ -111,22 +118,39 @@ static QString defaultReturnValueText(const AbstractMetaType *type)
     return plain + QLatin1String("()");
 }
 
-static void writeOutArgUnpack(QTextStream &s, const QString &argName, const AbstractMetaType *type)
+// Out-argument result object keys are the C++ parameter names. Qt headers
+// leave QValidator::validate/fixup parameters unnamed, so the model invents
+// arg__N; expose the names the script adapter returns (input, pos).
+static QString outArgScriptName(const AbstractMetaArgument *argument)
 {
-    const QString spelled = type->typeEntry()->qualifiedCppName();
-    s << "                if( _q_" << argName << ".";
+    const QString name = argument->argumentName();
+    if (name.startsWith(QLatin1String("arg__")) && argument->type()
+        && argument->type()->typeEntry()) {
+        const QString cppName = argument->type()->typeEntry()->qualifiedCppName();
+        if (cppName == QLatin1String("QString"))
+            return QLatin1String("input");
+        if (cppName == QLatin1String("int"))
+            return QLatin1String("pos");
+    }
+    return name;
+}
+
+static void writeOutArgUnpack(QTextStream &s, const OutArg &arg)
+{
+    const QString spelled = arg.type->typeEntry()->qualifiedCppName();
+    s << "                if( _q_" << arg.scriptName << ".";
     if (spelled == QLatin1String("QString")) {
-        s << "isString() ) " << argName << " = _q_" << argName << ".toString();" << endl;
+        s << "isString() ) " << arg.cppName << " = _q_" << arg.scriptName << ".toString();" << endl;
     } else if (spelled == QLatin1String("int")) {
-        s << "isNumber() ) " << argName << " = _q_" << argName << ".toInt32();" << endl;
+        s << "isNumber() ) " << arg.cppName << " = _q_" << arg.scriptName << ".toInt32();" << endl;
     } else if (spelled == QLatin1String("uint")) {
-        s << "isNumber() ) " << argName << " = _q_" << argName << ".toUInt32();" << endl;
+        s << "isNumber() ) " << arg.cppName << " = _q_" << arg.scriptName << ".toUInt32();" << endl;
     } else if (spelled == QLatin1String("bool")) {
-        s << "isBool() ) " << argName << " = _q_" << argName << ".toBool();" << endl;
+        s << "isBool() ) " << arg.cppName << " = _q_" << arg.scriptName << ".toBool();" << endl;
     } else {
-        s << "isValid() ) " << argName << " = qscriptvalue_cast<";
-        ShellGenerator::writeTypeInfo(s, type, Generator::Option(Generator::SkipName));
-        s << ">(_q_" << argName << ");" << endl;
+        s << "isValid() ) " << arg.cppName << " = qscriptvalue_cast<";
+        ShellGenerator::writeTypeInfo(s, arg.type, Generator::Option(Generator::SkipName));
+        s << ">(_q_" << arg.scriptName << ");" << endl;
     }
 }
 
@@ -253,7 +277,7 @@ void ShellImplGenerator::write(QTextStream &s, const AbstractMetaClass *meta_cla
         // Out-argument recognition: non-const reference to a value or
         // primitive type (never pointer). Out-args among removed arguments
         // are not engaged.
-        QList<QPair<QString, AbstractMetaType *> > outArgs;
+        QList<OutArg> outArgs;
         for (int j = 0; j < args.size(); ++j) {
             if (fun->argumentRemoved(j + 1))
                 continue;
@@ -265,7 +289,8 @@ void ShellImplGenerator::write(QTextStream &s, const AbstractMetaClass *meta_cla
                 continue;
             if (!te->isValue() && !te->isPrimitive())
                 continue;
-            outArgs << QPair<QString, AbstractMetaType *>(args.at(j)->argumentName(), at);
+            OutArg outArg = { outArgScriptName(args.at(j)), args.at(j)->argumentName(), at };
+            outArgs << outArg;
         }
 
         QString failureLiteral;
@@ -341,7 +366,7 @@ void ShellImplGenerator::write(QTextStream &s, const AbstractMetaClass *meta_cla
             }
             if (stringPack) {
                 s << "        if( !_q_engine->hasUncaughtException() && _q_result.isString() ) "
-                  << outArgs.first().first << " = _q_result.toString();" << endl;
+                  << outArgs.first().cppName << " = _q_result.toString();" << endl;
             } else {
                 s << "        if( _q_engine->hasUncaughtException() ) return " << failureLiteral << ";" << endl;
                 s << "        if( _q_result.isObject() )" << endl;
@@ -357,12 +382,12 @@ void ShellImplGenerator::write(QTextStream &s, const AbstractMetaClass *meta_cla
                 s << ">(_q_state);" << endl;
                 s << "                if( _q_engine->hasUncaughtException() ) return " << failureLiteral << ";" << endl;
                 for (int j = 0; j < outArgs.size(); ++j) {
-                    s << "                QScriptValue _q_" << outArgs.at(j).first
-                      << " = _q_result.property(\"" << outArgs.at(j).first << "\");" << endl;
+                    s << "                QScriptValue _q_" << outArgs.at(j).scriptName
+                      << " = _q_result.property(\"" << outArgs.at(j).scriptName << "\");" << endl;
                     s << "                if( _q_engine->hasUncaughtException() ) return " << failureLiteral << ";" << endl;
                 }
                 for (int j = 0; j < outArgs.size(); ++j)
-                    writeOutArgUnpack(s, outArgs.at(j).first, outArgs.at(j).second);
+                    writeOutArgUnpack(s, outArgs.at(j));
                 s << "                return _q_value;" << endl;
                 s << "            }" << endl;
                 s << "        }" << endl;

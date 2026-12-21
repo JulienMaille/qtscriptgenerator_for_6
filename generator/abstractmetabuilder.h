@@ -72,6 +72,9 @@ public:
         // script can reach the member either way. Both are refused by name so
         // that the loss stays countable and does not read as a generator gap.
         RequiresRvalue,
+        // A pointer or mutable reference argument that qscriptvalue_cast cannot
+        // fill from a script value (scalars, enums, strings, containers,...).
+        UnsupportedOutParameter,
         NoReason
     };
 

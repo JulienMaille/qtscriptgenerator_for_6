@@ -156,6 +156,17 @@ check(legacyInput === "9.99" && legacySpin.spin.value === 9.99,
       "legacy validate enum return changed");
 legacySpin.spin.close();
 
+var directSpin = new QSpinBox(host);
+directSpin.setRange(0, 10);
+directSpin.setValue(4);
+var directValidation = directSpin.validate("4", 1);
+check(directValidation.state.valueOf() === QValidator.Acceptable.valueOf()
+      && directValidation.input === "4" && directValidation.pos === 1,
+      "QAbstractSpinBox.validate adapter lost state or out-parameters");
+check(typeof directSpin.fixup(" 4 ") === "string",
+      "QAbstractSpinBox.fixup adapter did not return the corrected string");
+directSpin.close();
+
 // Parent every widget to one host and explicitly close it so this test does
 // not leave a top-level window behind in headless CI.
 host.close();

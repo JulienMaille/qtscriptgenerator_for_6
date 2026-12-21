@@ -310,6 +310,35 @@ checkGuiSwap(new QKeySequence("Ctrl+A", QKeySequence.PortableText),
              new QKeySequence("Alt+B", QKeySequence.PortableText),
              function(key) { return key.toString(QKeySequence.PortableText); }, new QPainterPath());
 
+// QValidator::validate/fixup take out-references; the prototype adapters
+// return an object carrying the out-values and the corrected string.
+var intValidator = new QIntValidator(0, 10);
+var acceptedNumber = intValidator.validate("5", 1);
+check(acceptedNumber.state.valueOf() === QValidator.Acceptable.valueOf()
+      && acceptedNumber.input === "5" && acceptedNumber.pos === 1,
+      "QValidator.validate adapter lost state or out-parameters");
+var rejectedNumber = intValidator.validate("abc", 1);
+check(rejectedNumber.state.valueOf() === QValidator.Invalid.valueOf(),
+      "QValidator.validate adapter returned the wrong state");
+var fixedNumber = intValidator.fixup("99");
+check(typeof fixedNumber === "string",
+      "QValidator.fixup adapter did not return the corrected string");
+check(typeof color.getRgbF === "undefined" && typeof color.getRgb === "undefined",
+      "out-pointer QColor getters must not stay exposed as unusable bindings");
+var validatedEdit = new QLineEdit();
+var overrideValidator = new QIntValidator(0, 10);
+var validatorCalls = 0;
+overrideValidator.validate = function(input, pos) {
+    ++validatorCalls;
+    return {state: QValidator.Acceptable, input: "5", pos: 1};
+};
+validatedEdit.setValidator(overrideValidator);
+validatedEdit.setText("abc");
+check(validatedEdit.hasAcceptableInput() && validatedEdit.text === "5"
+      && validatorCalls > 0,
+      "QValidator shell override lost returned state or out-parameters");
+validatedEdit.close();
+
 // Deferred throw assertion (see NOTE above): the removed toHtml(encoding)
 // overload must throw; runs last since caught native throws destabilize
 // later QObject casts in this engine.

@@ -1429,6 +1429,59 @@ void AbstractMetaBuilder::traverseFields(ScopeModelItem scope_item, AbstractMeta
     }
 }
 
+static QString rejectedFunctionSignature(FunctionModelItem function_item);
+
+// Returns the 1-based index of the first pointer or mutable-reference argument
+// whose script conversion cannot produce the native value, or -1 when every
+// argument is bindable from script. Wrapped object/value types convert through
+// qscriptvalue_cast; scalars, enums, strings, containers, arrays and
+// multi-level pointers yield null/zero or a dangling temporary.
+static int firstUnsupportedScriptOutParameter(const AbstractMetaFunction *meta_function)
+{
+    const AbstractMetaArgumentList arguments = meta_function->arguments();
+    for (int i = 0; i < arguments.size(); ++i) {
+        const int index = i + 1;
+        if (meta_function->argumentRemoved(index)
+            || !meta_function->conversionRule(TypeSystem::NativeCode, index).isEmpty()
+            || !meta_function->typeReplaced(index).isEmpty()) {
+            continue;
+        }
+        const AbstractMetaType *type = arguments.at(i)->type();
+        // An optional out-parameter can be omitted by script, so the call
+        // itself remains usable (e.g. QLocale::toInt(s), QFileDialog statics,
+        // QDomDocument::setContent(xml)); only required ones are rejected.
+        // Typesystem modifications that remove a default intentionally hide
+        // such members (QFontMetrics::size, QInputDialog::getInt_private).
+        if (!arguments.at(i)->defaultValueExpression().isEmpty())
+            continue;
+        if (!type || !type->typeEntry())
+            continue;
+
+        const TypeEntry *entry = type->typeEntry();
+        const bool isPointer = type->indirections() > 0;
+        const bool isMutableReference = type->isReference() && !type->isConstant();
+        if (!isPointer && !isMutableReference)
+            continue;
+
+        // writePrepareArguments converts const char* through an owning
+        // QByteArray local instead of qscriptvalue_cast.
+        if (isPointer && type->indirections() == 1 && type->isConstant()
+            && entry->isPrimitive()
+            && (entry->qualifiedCppName() == QLatin1String("char")
+                || entry->qualifiedCppName() == QLatin1String("signed char"))) {
+            continue;
+        }
+
+        const bool wrappable = entry->isObject() || entry->isInterface()
+                               || entry->isBasicValue();
+        if (!wrappable)
+            return index;
+        if (isPointer && type->indirections() != 1)
+            return index;
+    }
+    return -1;
+}
+
 void AbstractMetaBuilder::setupFunctionDefaults(AbstractMetaFunction *meta_function, AbstractMetaClass *meta_class)
 {
     // Set the default value of the declaring class. This may be changed
@@ -1536,6 +1589,22 @@ void AbstractMetaBuilder::traverseFunctions(ScopeModelItem scope_item, AbstractM
                 }
 
                 setupFunctionDefaults(meta_function, meta_class);
+
+                const int unsupportedArg =
+                    firstUnsupportedScriptOutParameter(meta_function);
+                if (unsupportedArg >= 0) {
+                    *meta_function += AbstractMetaAttributes::NotScriptBindable;
+                    const AbstractMetaArgument *badArg =
+                        meta_function->arguments().at(unsupportedArg - 1);
+                    const QString badType = badArg->type()->originalTypeDescription().isEmpty()
+                        ? badArg->type()->cppSignature()
+                        : badArg->type()->originalTypeDescription();
+                    m_rejected_functions[meta_class->typeEntry()->qualifiedCppName()
+                                             + "::" + rejectedFunctionSignature(function)
+                                             + QString("  [argument %1 type '%2']")
+                                                   .arg(unsupportedArg - 1).arg(badType)] =
+                        UnsupportedOutParameter;
+                }
 
                 if (meta_function->isSignal() && meta_class->hasSignal(meta_function)) {
                     QString warn = QString("signal '%1' in class '%2' is overloaded.")
@@ -3414,6 +3483,10 @@ static void write_reject_log_file(const QString &name,
 
         case AbstractMetaBuilder::RequiresRvalue:
             s << "Only callable with an rvalue (rvalue reference parameter, or '&&' ref-qualifier)";
+            break;
+
+        case AbstractMetaBuilder::UnsupportedOutParameter:
+            s << "Pointer or mutable-reference parameter has no script conversion";
             break;
 
         default:

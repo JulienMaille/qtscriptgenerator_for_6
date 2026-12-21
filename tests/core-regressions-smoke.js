@@ -199,6 +199,11 @@ check(zonedInstant.offsetFromUtc() === 3600
 check(zonedInstant.date().startOfDay(fixedZone).date().equals(zonedInstant.date())
       && zonedInstant.date().endOfDay(fixedZone).date().equals(zonedInstant.date()),
       "QDate start/end-of-day helpers returned the wrong date");
+var dateParts = new QDate(2024, 2, 29).getDate();
+check(dateParts.year === 2024 && dateParts.month === 2 && dateParts.day === 29,
+      "QDate.getDate adapter lost the date parts");
+check(new QDate(2024, 2, 29).weekNumber() === 9,
+      "QDate.weekNumber adapter returned the wrong week");
 // Audit P1/P2 (2026-10-18): API recovered from generator rejects. Each
 // check fails (missing function) without its fix; all call shapes used
 // here already appear elsewhere in this suite.

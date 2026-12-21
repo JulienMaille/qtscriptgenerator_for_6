@@ -112,6 +112,11 @@ public:
 
         Invokable                   = 0x00040000,
 
+        // C++ member exists (and shell overrides still need it) but its
+        // generated script binding would be unusable: a pointer or mutable
+        // reference argument has no script value conversion.
+        NotScriptBindable           = 0x00080000,
+
         Final                       = FinalInTargetLang | FinalInCpp
     };
 
@@ -137,6 +142,7 @@ public:
     bool isInterfaceFunction() const { return m_attributes & InterfaceFunction; }
     bool isFinalOverload() const { return m_attributes & FinalOverload; }
     bool isInvokable() const { return m_attributes & Invokable; }
+    bool isNotScriptBindable() const { return m_attributes & NotScriptBindable; }
 
     bool isPropertyReader() const { return m_attributes & PropertyReader; }
     bool isPropertyWriter() const { return m_attributes & PropertyWriter; }
