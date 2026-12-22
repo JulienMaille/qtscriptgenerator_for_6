@@ -47,9 +47,16 @@
 namespace rpp {
 
 class pp_null_output_iterator
-  : public std::iterator<std::output_iterator_tag, void, void, void, void>
 {
 public:
+  // std::iterator is deprecated in C++17 (STL4015); state the traits
+  // directly instead of deriving from it.
+  typedef std::output_iterator_tag iterator_category;
+  typedef void value_type;
+  typedef void difference_type;
+  typedef void pointer;
+  typedef void reference;
+
   pp_null_output_iterator() {}
 
   template <typename _Tp>
@@ -63,11 +70,15 @@ public:
 
 template <typename _Container>
 class pp_output_iterator
-  : public std::iterator<std::output_iterator_tag, void, void, void, void>
 {
   std::string &_M_result;
 
 public:
+  typedef std::output_iterator_tag iterator_category;
+  typedef void value_type;
+  typedef void difference_type;
+  typedef void pointer;
+  typedef void reference;
   explicit pp_output_iterator(std::string &__result):
     _M_result (__result) {}
 

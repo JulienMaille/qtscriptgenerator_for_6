@@ -76,7 +76,7 @@ inline bool pp::is_absolute(std::string const &filename) const
 template <typename _OutputIterator>
 void pp::file (std::string const &filename, _OutputIterator __result)
 {
-  FILE *fp = fopen (filename.c_str(), "rb");
+  FILE *fp = pp_fopen (filename.c_str(), "rb");
   if (fp != 0)
     {
       std::string was = env.current_file;
@@ -268,7 +268,7 @@ inline FILE *pp::find_include_file(std::string const &__input_filename, std::str
   __filepath->assign (__input_filename);
 
   if (is_absolute (*__filepath))
-    return fopen (__filepath->c_str(), "r");
+    return pp_fopen (__filepath->c_str(), "r");
 
   if (! env.current_file.empty ())
     _PP_internal::extract_file_path (env.current_file, __filepath);
@@ -281,7 +281,7 @@ inline FILE *pp::find_include_file(std::string const &__input_filename, std::str
       if (file_exists (__tmp) && !file_isdir(__tmp))
         {
           __filepath->append (__input_filename);
-          return fopen (__filepath->c_str (), "r");
+          return pp_fopen (__filepath->c_str(), "r");
         }
     }
 
@@ -307,7 +307,7 @@ inline FILE *pp::find_include_file(std::string const &__input_filename, std::str
       __filepath->append (__input_filename);
 
       if (file_exists (*__filepath) && !file_isdir(*__filepath))
-        return fopen (__filepath->c_str(), "r");
+        return pp_fopen (__filepath->c_str(), "r");
 
 #ifdef Q_OS_MAC
       // try in Framework path on Mac, if there is a path in front
@@ -321,7 +321,7 @@ inline FILE *pp::find_include_file(std::string const &__input_filename, std::str
           std::cerr << *__filepath << "\n";
 
           if (file_exists (*__filepath) && !file_isdir(*__filepath))
-            return fopen (__filepath->c_str(), "r");
+            return pp_fopen (__filepath->c_str(), "r");
       }
 #endif // Q_OS_MAC
     }

@@ -360,9 +360,17 @@ int main(int argc, char *argv[])
             if (cleaned != code) {
                 QFile::remove(pp_file);
                 QFile out(pp_file);
-                out.open(QIODevice::WriteOnly | QIODevice::Text);
-                out.write(cleaned.toLatin1());
-                out.close();
+                if (out.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                    out.write(cleaned.toLatin1());
+                    out.close();
+                } else {
+                    // The cleaned file is the generator's whole input; parsing
+                    // the stale or truncated original would produce garbage
+                    // bindings. Fail like the preprocessor step above.
+                    fprintf(stderr, "Cannot write cleaned preprocessor output: '%s' (%s)\n",
+                            qPrintable(pp_file), qPrintable(out.errorString()));
+                    return 1;
+                }
             }
         }
     }

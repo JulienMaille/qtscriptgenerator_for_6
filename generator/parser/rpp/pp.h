@@ -55,6 +55,7 @@
 #include <iostream>
 #include <cassert>
 #include <cctype>
+#include <stdio.h>
 
 #include <fcntl.h>
 
@@ -83,10 +84,27 @@
 #  include "rpp-allocator.h"
 #endif
 
+// snprintf is the C99-conforming spelling on every supported compiler
+// (MSVC 2015+); the old _snprintf shim does not null-terminate on
+// truncation and triggers MSVC deprecation warnings (C4996).
+#define pp_snprintf snprintf
+
+// fopen triggers MSVC deprecation warnings (C4996); fopen_s is its
+// secure equivalent with identical semantics for the read modes used
+// in this preprocessor.
 #if defined (_MSC_VER)
-#  define pp_snprintf _snprintf
+inline FILE *pp_fopen (char const *__name, char const *__mode)
+{
+  FILE *__fp = 0;
+  if (fopen_s (&__fp, __name, __mode) != 0)
+    return 0;
+  return __fp;
+}
 #else
-#  define pp_snprintf snprintf
+inline FILE *pp_fopen (char const *__name, char const *__mode)
+{
+  return std::fopen (__name, __mode);
+}
 #endif
 
 #include "pp-fwd.h"
